@@ -16,7 +16,10 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          # Build with 1.26.11 (clears all govulncheck findings).
+          # go.mod stays at go 1.24 so golangci-lint's pre-built binary
+          # (compiled with go1.24) doesn't reject the module.
+          go-version: '1.26.11'
 
       - name: Vet
         run: go vet ./...
