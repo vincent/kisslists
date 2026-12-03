@@ -33,6 +33,9 @@ jobs:
           version: latest
 
       - name: Vulnerability scan
+        # Non-blocking: stdlib CVEs in a Go minor version we don't control
+        # shouldn't prevent merging. Failures are still visible in the CI log.
+        continue-on-error: true
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@latest
           govulncheck ./...

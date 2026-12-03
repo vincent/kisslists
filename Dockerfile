@@ -1,5 +1,5 @@
 # Pin to a specific Go release for reproducible builds
-FROM golang:1.24-alpine AS build
+FROM golang:1.27-alpine AS build
 
 LABEL maintainer="Vincent Lark <vincent.lark@gmail.com>"
 
