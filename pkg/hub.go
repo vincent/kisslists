@@ -41,7 +41,7 @@ func (h *Hub) Start() {
 			go h.watchDisconnect(client)
 		case client := <-h.deregister:
 			h.delete(client)
-		case _ = <-h.quit:
+		case <-h.quit:
 			return
 		}
 	}
