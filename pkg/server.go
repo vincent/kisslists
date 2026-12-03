@@ -23,7 +23,7 @@ type Message struct {
 // Server holds the server implementation.
 type Server struct {
 	store Store
-	hub   Hub
+	hub   *Hub
 	http  *http.Server
 }
 
@@ -35,7 +35,7 @@ func NewServer(store *Store, homeTempl *template.Template) *Server {
 	mux := http.NewServeMux()
 	server := &Server{
 		store: *store,
-		hub:   *hub,
+		hub:   hub,
 		http:  &http.Server{Handler: mux},
 	}
 

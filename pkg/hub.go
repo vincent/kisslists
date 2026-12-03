@@ -2,21 +2,18 @@ package pkg
 
 import (
 	"log"
+	"sync"
 
 	"github.com/gorilla/websocket"
 )
 
 type Hub struct {
-	clients map[int]*Client
-	// broadcast channel on which the hub will receiver messages
-	// and broadcast them all clients
-	broadcast chan Message
-	// register channel on which the hub will register clients
-	register chan *Client
-	// deregister channel on which the hub will deregister clients
+	mu         sync.RWMutex
+	clients    map[int]*Client
+	broadcast  chan Message
+	register   chan *Client
 	deregister chan *Client
-	// quit channel
-	quit chan int
+	quit       chan struct{}
 }
 
 // NewHub return a new clients hub
@@ -25,7 +22,7 @@ func NewHub(ch chan Message) *Hub {
 		clients:    make(map[int]*Client),
 		register:   make(chan *Client),
 		deregister: make(chan *Client),
-		quit:       make(chan int),
+		quit:       make(chan struct{}),
 		broadcast:  ch,
 	}
 }
@@ -34,9 +31,11 @@ func (h *Hub) Start() {
 	for {
 		select {
 		case message := <-h.broadcast:
+			h.mu.RLock()
 			for _, client := range h.clients {
 				client.Send(message)
 			}
+			h.mu.RUnlock()
 		case client := <-h.register:
 			h.push(client)
 			go h.watchDisconnect(client)
@@ -66,6 +65,7 @@ func (h *Hub) watchDisconnect(client *Client) {
 	}
 }
 
+// Stop signals the hub to shut down.
 func (h *Hub) Stop() {
 	close(h.quit)
 }
@@ -80,21 +80,30 @@ func (h *Hub) Deregister(c *Client) {
 	h.deregister <- c
 }
 
+// Iter calls f for each connected client. Safe for concurrent use.
 func (h *Hub) Iter(f func(*Client)) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
 	for _, client := range h.clients {
 		f(client)
 	}
 }
 
 func (h *Hub) push(client *Client) {
+	h.mu.Lock()
 	h.clients[client.ID] = client
+	h.mu.Unlock()
 }
 
 func (h *Hub) delete(client *Client) {
+	h.mu.Lock()
 	delete(h.clients, client.ID)
+	h.mu.Unlock()
 }
 
 func (h *Hub) sendToListClients(listID string, m Message) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
 	for _, client := range h.clients {
 		if client.listID == listID {
 			client.Send(m)
