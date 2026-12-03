@@ -31,9 +31,12 @@ jobs:
         run: go test -race -v ./...
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          version: latest
+        # Install from source so it's compiled with the same Go version as the
+        # build (go1.26.11). The golangci-lint-action downloads a pre-built
+        # binary compiled with go1.24 which cannot typecheck go1.26 stdlib files.
+        run: |
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8
+          golangci-lint run ./...
 
       - name: Vulnerability scan
         # Non-blocking: stdlib CVEs in a Go minor version we don't control
