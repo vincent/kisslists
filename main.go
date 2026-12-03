@@ -2,20 +2,23 @@ package main
 
 import (
 	"database/sql"
+	"embed"
 	"flag"
 	"fmt"
+	"html/template"
 	"log"
 	"os"
-	"text/template"
+	"strings"
 
-	"github.com/vincent/kisslists/embed"
 	"github.com/vincent/kisslists/pkg"
 )
 
+//go:embed static
+var staticFiles embed.FS
+
 var (
-	dbfile   = flag.String("database", "/tmp/kisslists.sqlite", "SQLite database file")
-	addr     = flag.String("port", ":80", "HTTP service address")
-	filename string
+	dbfile = flag.String("database", "/tmp/kisslists.sqlite", "SQLite database file")
+	addr   = flag.String("port", ":80", "HTTP service address")
 )
 
 func main() {
@@ -32,16 +35,32 @@ func main() {
 		panic(err)
 	}
 
-	// Load HTML from generated assets
-	html := string(embed.Get("/frontend.html"))
+	// Load HTML template from embedded assets
+	htmlBytes, err := staticFiles.ReadFile("static/frontend.html")
+	if err != nil {
+		log.Fatalf("failed to read embedded frontend.html: %v", err)
+	}
 
-	// Let the template include other assets with {{include}}
-	var funcMap = map[string]interface{}{"include": embed.Include}
-	homeTpl := template.Must(template.New("").Funcs(funcMap).Parse(string(html)))
+	// Let the template inline other static assets with {{include}}
+	// Template calls use leading slash e.g. {{include "/frontend.css"}} — strip it.
+	funcMap := template.FuncMap{
+		"include": func(name string) template.HTML {
+			name = strings.TrimPrefix(name, "/")
+			b, err := staticFiles.ReadFile("static/" + name)
+			if err != nil {
+				log.Printf("include: %v not found: %v", name, err)
+				return ""
+			}
+			return template.HTML(b) //nolint:gosec // intentional: inlining trusted static assets
+		},
+	}
+	homeTpl := template.Must(template.New("").Funcs(funcMap).Parse(string(htmlBytes)))
 
 	// Initialise database, create it if needed
 	store := pkg.NewStore(db)
-	store.Bootstrap()
+	if err := store.Bootstrap(); err != nil {
+		log.Fatalf("failed to bootstrap database: %v", err)
+	}
 
 	// Server frontend & websockets
 	server := pkg.NewServer(&store, homeTpl)
@@ -53,9 +72,8 @@ func main() {
 // touch as in unix
 func touch(name string) error {
 	file, err := os.OpenFile(name, os.O_RDONLY|os.O_CREATE, 0644)
-	defer file.Close()
 	if err != nil {
 		return err
 	}
-	return err
+	return file.Close()
 }

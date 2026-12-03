@@ -2,11 +2,12 @@ package pkg
 
 import (
 	"log"
+	"sync/atomic"
 
 	"github.com/gorilla/websocket"
 )
 
-var nextID int
+var nextID atomic.Int32
 
 // Client stores a connected client.
 type Client struct {
@@ -21,9 +22,8 @@ type Client struct {
 
 // NewClient creates a new connected client.
 func NewClient(conn *websocket.Conn) *Client {
-	nextID++
 	return &Client{
-		ID:        nextID,
+		ID:        int(nextID.Add(1)),
 		conn:      conn,
 		quit:      make(chan struct{}),
 		send:      make(chan Message),

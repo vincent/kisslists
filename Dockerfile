@@ -1,23 +1,21 @@
-# Use golang:alpine using the given platform from buildx
-FROM golang:alpine AS build
+# Pin to a specific Go release for reproducible builds
+FROM golang:1.24-alpine AS build
 
 LABEL maintainer="Vincent Lark <vincent.lark@gmail.com>"
 
-# We'll need make, gcc and friends
-RUN apk add build-base
+# gcc + musl required for go-sqlite3 (CGO)
+RUN apk add --no-cache build-base
 
-# Use the whole project directory
-ADD . /go/src/github.com/vincent/kisslists
-WORKDIR /go/src/github.com/vincent/kisslists
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 
-# Compile binary
-RUN make full
+COPY . .
+RUN go build -o /dist/kisslists .
 
-FROM alpine:latest
+FROM alpine:3.21
 
-# Copy only the binary on the final layer
 WORKDIR /root/
-COPY --from=build /go/src/github.com/vincent/kisslists/dist/kisslists .
+COPY --from=build /dist/kisslists .
 
-# Use the binary as entrypoint
-ENTRYPOINT /root/kisslists -database /kisslists/kisslists.sqlite
+ENTRYPOINT ["/root/kisslists", "-database", "/kisslists/kisslists.sqlite"]
