@@ -11,15 +11,37 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
 
-    - name: Set up Go
-      uses: actions/setup-go@v2
-      with:
-        go-version: 1.15
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          # Build with 1.26.11 (clears all govulncheck findings).
+          # go.mod stays at go 1.24 so golangci-lint's pre-built binary
+          # (compiled with go1.24) doesn't reject the module.
+          go-version: '1.26.11'
 
-    - name: Build
-      run: go build -v ./...
+      - name: Vet
+        run: go vet ./...
 
-    - name: Test
-      run: go test -v ./...
+      - name: Build
+        run: go build -v ./...
+
+      - name: Test
+        run: go test -race -v ./...
+
+      - name: Lint
+        # Install from source so it's compiled with the same Go version as the
+        # build (go1.26.11). The golangci-lint-action downloads a pre-built
+        # binary compiled with go1.24 which cannot typecheck go1.26 stdlib files.
+        run: |
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@v1.64.8
+          golangci-lint run ./...
+
+      - name: Vulnerability scan
+        # Non-blocking: stdlib CVEs in a Go minor version we don't control
+        # shouldn't prevent merging. Failures are still visible in the CI log.
+        continue-on-error: true
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...

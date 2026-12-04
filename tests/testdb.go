@@ -38,10 +38,11 @@ func (t *testDB) Insert(item pkg.Item) int64 {
 		INSERT INTO 
 			ListItems (listId, isChecked, contentText)
 			   VALUES (?, ?, ?)`)
-	defer stmt.Close()
 	if err != nil {
 		fmt.Println(err)
+		return 0
 	}
+	defer stmt.Close()
 
 	res, err := stmt.Exec(item.ListID, item.IsChecked, item.Text)
 	if err != nil {

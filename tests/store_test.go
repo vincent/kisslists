@@ -15,7 +15,7 @@ func TestSqliteStore_Bootstrap(t *testing.T) {
 
 	// Act
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	// Assert
 	_, err := testdb.db.Prepare(`CREATE TABLE ListItems (id INTEGER)`)
@@ -29,7 +29,7 @@ func TestSqliteStore_Create(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	// Act
 	item := store.Create(&pkg.Item{
@@ -53,7 +53,7 @@ func TestSqliteStore_Update(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	// Act
 	item := store.Create(&pkg.Item{
@@ -83,7 +83,7 @@ func TestSqliteStore_Find(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	id := testdb.Insert(pkg.Item{
 		ListID:    "A list",
@@ -107,7 +107,7 @@ func TestSqliteStore_NotFind(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	// Act
 	found := store.Find("A List", 123)
@@ -123,7 +123,7 @@ func TestSqliteStore_FindAll(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	listID := "A new list"
 	id1 := testdb.Insert(pkg.Item{
@@ -153,7 +153,7 @@ func TestSqliteStore_Delete(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	id := testdb.Insert(pkg.Item{
 		ListID:    "A list",
@@ -176,7 +176,7 @@ func TestSqliteStore_AllLists_Empty(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	// Act
 	lists := store.AllLists()
@@ -192,7 +192,7 @@ func TestSqliteStore_AllLists(t *testing.T) {
 	defer testdb.Dispose()
 
 	store := pkg.NewStore(testdb.db)
-	store.Bootstrap()
+	is.NoErr(store.Bootstrap())
 
 	listIDs := []string{"abc", "def"}
 

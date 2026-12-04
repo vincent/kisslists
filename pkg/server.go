@@ -1,10 +1,15 @@
 package pkg
 
 import (
+	"context"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
-	"text/template"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -18,7 +23,8 @@ type Message struct {
 // Server holds the server implementation.
 type Server struct {
 	store Store
-	hub   Hub
+	hub   *Hub
+	http  *http.Server
 }
 
 // NewServer returns a new server.
@@ -26,27 +32,57 @@ func NewServer(store *Store, homeTempl *template.Template) *Server {
 	globalCh := make(chan Message)
 	hub := NewHub(globalCh)
 
+	mux := http.NewServeMux()
 	server := &Server{
 		store: *store,
-		hub:   *hub,
+		hub:   hub,
+		http:  &http.Server{Handler: mux},
 	}
 
 	// Start the clients hub, wait for any message.
 	go hub.Start()
 
 	// Listen on /ws to handle WebSocket messages.
-	http.HandleFunc("/ws", server.wsHandler(getWsUpgrader(), hub))
+	mux.HandleFunc("/ws", server.wsHandler(getWsUpgrader(), hub))
+
+	// Health check endpoint for container orchestration.
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		fmt.Fprintln(w, "ok")
+	})
 
 	// Serve HTML on root url
-	http.HandleFunc("/", server.home(homeTempl))
+	mux.HandleFunc("/", server.home(homeTempl))
 
 	return server
 }
 
-// Listen on given address
+// Listen starts the HTTP server and blocks until it exits.
+// It handles SIGTERM/SIGINT gracefully.
 func (s *Server) Listen(addr *string) error {
+	s.http.Addr = *addr
 	fmt.Println("Listenning on http://0.0.0.0" + *addr)
-	return http.ListenAndServe(*addr, nil)
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := s.http.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			errCh <- err
+		}
+	}()
+
+	select {
+	case err := <-errCh:
+		return err
+	case sig := <-quit:
+		log.Printf("received %v, shutting down gracefully...", sig)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		s.hub.Stop()
+		return s.http.Shutdown(ctx)
+	}
 }
 
 func (s *Server) home(homeTempl *template.Template) http.HandlerFunc {
@@ -62,7 +98,9 @@ func (s *Server) wsHandler(wsupgrader *websocket.Upgrader, hub *Hub) http.Handle
 	return func(w http.ResponseWriter, r *http.Request) {
 		conn, err := wsupgrader.Upgrade(w, r, nil)
 		if err != nil {
-			log.Fatalf("failed to upgrade websocket: %v\n", err)
+			log.Printf("failed to upgrade websocket: %v\n", err)
+			http.Error(w, "WebSocket upgrade failed", http.StatusBadRequest)
+			return
 		}
 
 		// new client instance
@@ -76,10 +114,7 @@ func (s *Server) wsHandler(wsupgrader *websocket.Upgrader, hub *Hub) http.Handle
 			go s.eventHandler(client, msg)
 		})
 
-		// register the client in the hub to
-		// - listen to incoming messages
-		// - send quit message
-		// - handle disconnect
+		// register the client in the hub
 		hub.Register(client)
 
 		client.send <- Message{
@@ -89,11 +124,7 @@ func (s *Server) wsHandler(wsupgrader *websocket.Upgrader, hub *Hub) http.Handle
 }
 
 // handle message reception by a client
-// use the store to answer each methods
 func (s *Server) eventHandler(c *Client, msg Message) {
-	// fmt.Printf("%+v : %+v\n", event, msg)
-
-	// Message doesn't include ListID
 	if msg.Method == "GetLists" {
 		for _, list := range s.store.AllLists() {
 			c.Send(Message{
@@ -109,7 +140,6 @@ func (s *Server) eventHandler(c *Client, msg Message) {
 		return
 	}
 
-	// Handle message action
 	switch msg.Method {
 	case "GetItems":
 		c.listID = msg.ListID
@@ -149,6 +179,17 @@ func getWsUpgrader() *websocket.Upgrader {
 	return &websocket.Upgrader{
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
-		CheckOrigin:     func(r *http.Request) bool { return true },
+		CheckOrigin:     checkOrigin,
 	}
+}
+
+// checkOrigin validates the WebSocket Origin header against the request host,
+// preventing cross-site WebSocket hijacking (CSRF).
+// Requests without an Origin header (native clients, curl) are allowed.
+func checkOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	return origin == "http://"+r.Host || origin == "https://"+r.Host
 }
