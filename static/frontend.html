@@ -3,26 +3,6 @@
 <style>{{include "/autocomplete.min.css"}}</style>
 <style>{{include "/frontend.css"}}</style>
 
-<svg viewBox="0 0 0 0" style="position: absolute; z-index: -1; opacity: 0;">
-	<defs>
-		<linearGradient id="boxGradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="25" y2="25">
-			<stop offset="0%" stop-color="#efefef" />
-			<stop offset="100%" stop-color="#afafaf" />
-		</linearGradient>
-
-		<linearGradient id="lineGradient">
-			<stop offset="0%" stop-color="#afafaf" />
-			<stop offset="100%" stop-color="#afafaf" />
-		</linearGradient>
-
-		<path id="todo__line" stroke="url(#lineGradient)" d="M21 12.3h168v0.1z"></path>
-		<path id="todo__box" stroke="url(#boxGradient)"
-			d="M21 12.7v5c0 1.3-1 2.3-2.3 2.3H8.3C7 20 6 19 6 17.7V7.3C6 6 7 5 8.3 5h10.4C20 5 21 6 21 7.3v5.4"></path>
-		<path id="todo__check" stroke="url(#boxGradient)" d="M10 13l2 2 5-5"></path>
-		<circle id="todo__circle" cx="13.5" cy="12.5" r="10"></circle>
-	</defs>
-</svg>
-
 <section id="list-section" class="todo-list padded">
 	<div class="header themed padded">
 		<h2>All lists</h2>
@@ -30,32 +10,35 @@
 	</div>
 	<ul id="todolist-list"></ul>
 </section>
-    
+
 <section id="todo-section" class="todo-list">
-	<section class="header themed padded">
+	<header class="header themed">
 		<a id="back-arrow" href="/">❮</a>
 		<h1 id="title"></h1>
 		<div id="todo__action__bar">
-			<button type="button">☰</button>
 			<div class="todo__action__color">
 				<button type="button" style="background:tan"></button>
-				<button type="button" style="background: lightseagreen;"></button>
-				<button type="button" style="background: mediumpurple;"></button>
+				<button type="button" style="background:lightseagreen"></button>
+				<button type="button" style="background:mediumpurple"></button>
 				<button type="button" style="background:slategray"></button>
 				<button type="button" style="background:darkslategrey"></button>
 			</div>
+			<button type="button">☰</button>
 		</div>
-		<label class="todo todo__form">
-			<form action="/api/create" method="POST" id="form" autocomplete="false">
-				<span class="todo__icon">+</span>
-				<input type="text" disabled class="todo__text todo__write" id="todo-write" placeholder="New item" autocomplete="off" />
-			</form>
-		</label>
-	</section>
-	<div id="todo-list" class="padded"></div>
-	<div id="done-list" class="padded"></div>
+	</header>
+
+	<div class="todo todo__form">
+		<span class="todo__icon">+</span>
+		<form action="/api/create" method="POST" id="form" autocomplete="false">
+			<input type="text" disabled class="todo__write" id="todo-write" placeholder="New item" autocomplete="off" />
+		</form>
+	</div>
+
+	<div id="todo-list"></div>
+	<div class="done-divider"><span>Done</span><hr></div>
+	<div id="done-list"></div>
 </section>
 
 <script>{{include "/autocomplete.min.js"}}</script>
 <script>{{include "/frontend.js"}}</script>
-<html>
+</html>
