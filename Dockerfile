@@ -13,7 +13,7 @@ RUN go mod download
 COPY . .
 RUN go build -o /dist/kisslists .
 
-FROM alpine:3.21
+FROM alpine:3.25
 
 WORKDIR /root/
 COPY --from=build /dist/kisslists .
